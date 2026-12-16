@@ -2,8 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { cellLines, hackerWord, shortTool, sweep } from '../hooks/mainframe'
 import { eyeLines, eyeTarget, lookedAt } from '../hooks/eye'
-import { rabbitFrame } from '../hooks/rabbit'
-import { globeCells, loadLevel, shipLane } from '../hooks/scenes'
+import { globeCells, hudSvg, loadLevel, shipLane } from '../hooks/scenes'
 
 const AGENT = { id: 'a1', description: 'Find auth code', type: 'Explore', status: 'running' as const }
 const SITE = { bodyColumns: 80, scroll: { offset: 0, bodyRows: 30 }, view: {} }
@@ -101,15 +100,17 @@ test('load levels and scene sizes', async () => {
   expect(loadLevel(2, 0, 0)).toBe(1)
   expect(loadLevel(0, 2500, 0)).toBe(2)
   expect(loadLevel(0, 0, 30)).toBe(2)
-  expect(rabbitFrame(0, 40)).toEqual(['', '    (\\\\', ' .--( o>', '(___)_/_'])
-  expect(rabbitFrame(1, 40)[0]).toBe('       (\\\\')
-  expect(rabbitFrame(30, 40)).toEqual([])
   const globe = globeCells(9, 5, 3)
   expect(globe.words.length).toBe(globe.columns * globe.rows * 3)
   expect(shipLane(4, 12).length).toBe(12)
+  // The same inputs give the same drawing, inside the size an Svg may be.
+  expect(hudSvg(2, 4)).toBe(hudSvg(2, 4))
+  expect(hudSvg(2, 9).length).toBeLessThan(131072)
+  expect(hudSvg(2, 3)).toContain('CARGO TRACKED')
+  expect(hudSvg(1, 2)).not.toContain('CARGO')
   expect(eyeTarget('mcp__Claude_Browser__navigate', { url: 'https://a.b.com/x?y' })).toBe('a.b.com')
   const eye = eyeLines(7, 44)
-  expect(eye.length).toBe(15)
+  expect(eye.length).toBe(10)
   expect(eye.every(line => line.text.length <= 44)).toBe(true)
   expect(eye.some(line => line.text.includes('@'))).toBe(true)
 })
@@ -136,7 +137,7 @@ test('three daemons bring the globe and the cargo ship on both surfaces', async 
   }
 })
 
-test('two daemons draw the globe in text on the desktop', async ($, on) => {
+test('two daemons draw the uplink strip on the desktop', async ($, on) => {
   const clock = mock.clock(on)
   on('agent.list', () => ({ value: ['a1', 'a2'].map(id => ({ ...AGENT, id })) }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
@@ -145,8 +146,7 @@ test('two daemons draw the globe in text on the desktop', async ($, on) => {
   await clock.advance(1100)
 
   const ui = await $.ui.mount({ plugin: 'inspiration', surface: 'desktop', component: 'Pane', requestId: 'mainframe', props: PANE })
-  expect(await ui.find({ type: 'Text', text: /GLOBAL UPLINK/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /[█▓]/ })).toBeDefined()
+  expect(await ui.find({ type: 'Svg' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -183,7 +183,7 @@ test('with The Mainframe closed the band draws the full-size art', async ($, on)
 
   const ui = await $.ui.mount({ plugin: 'inspiration', surface: 'desktop', component: 'AbovePrompt', props: BAND })
   expect(await ui.find({ type: 'Text', text: /Session 42%/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /[█▓]/ })).toBeDefined()
+  expect(await ui.find({ type: 'Svg' })).toBeDefined()
   await ui.unmount()
 })
 

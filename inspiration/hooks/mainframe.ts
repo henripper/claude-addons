@@ -13,7 +13,7 @@ const WORDS: Record<string, string[]> = {
   requesting: ['DIALING IN', 'CALLING THE OPERATOR', 'REROUTING VIA {COUNTRY}', 'JACKING IN'],
   responding: ['UPLOADING PAYLOAD', 'TRANSMITTING', 'WRITING TO THE MAINFRAME'],
   'tool-input': ['INJECTING CODE', 'ARMING EXPLOIT'],
-  'tool-use': ['INFILTRATING', 'BYPASSING ICE', 'CHASING THE RABBIT', 'HACKING THE MAINFRAME', 'DODGING ICE'],
+  'tool-use': ['INFILTRATING', 'BYPASSING ICE', 'TRACING THE SIGNAL', 'HACKING THE MAINFRAME', 'DODGING ICE'],
 }
 
 /** A small deterministic hash, so a frame always draws the same cells. */

@@ -18,8 +18,7 @@ import {
   cellLines,
 } from './mainframe'
 import { EYE_MS, eyeLines, eyeTarget, isBrowserTool, lookedAt } from './eye'
-import { RABBIT_FRAME_MS, rabbitFrame } from './rabbit'
-import { blank, globeCells, loadLevel, paintShip, shipLane } from './scenes'
+import { HUD_HEIGHT, HUD_WIDTH, blank, globeCells, hudSvg, loadLevel, paintShip, shipLane } from './scenes'
 import { tickerSegments } from './ticker'
 import { applyThemeAtStart, registerTheme, setThemeOn } from './theme'
 import type { Load } from './scenes'
@@ -30,15 +29,12 @@ const FRAME_MS = 200
 const POLL_MS = 1000
 const LINGER_MS = 8000
 const GLITCH_MS = 1600
-const RABBIT_MS = 3500
 const FEED_MAX = 40
 
 const daemons = atom({ plugin: 'inspiration', key: 'daemons' } as const, [] as Daemon[])
 const feed = atom({ plugin: 'inspiration', key: 'feed' } as const, [] as string[])
 const frame = atom({ plugin: 'inspiration', key: 'frame' } as const, 0)
 // The desktop pane redraws once a second, not every frame: its SVGs animate themselves.
-// The rabbit's own frame counter: it runs on a faster clock than everything else.
-const hop = atom({ plugin: 'inspiration', key: 'hop' } as const, 0)
 const second = atom({ plugin: 'inspiration', key: 'second' } as const, 0)
 const browsing = atom({ plugin: 'inspiration', key: 'browsing' } as const, null as Browsing)
 
@@ -134,14 +130,6 @@ async function poll($: EngineInterface): Promise<void> {
   }
 }
 
-/** Advances the rabbit's frames while one is running, from how long ago its daemon finished. */
-async function hopTick($: EngineInterface): Promise<void> {
-  const list = await read($, daemons)
-  const now = Date.now()
-  const rabbit = [...list].reverse().find(one => one.status === 'granted' && now - one.endedAt < RABBIT_MS)
-  if (rabbit) await update($, hop, () => Math.floor((now - rabbit.endedAt) / RABBIT_FRAME_MS))
-}
-
 /** Advances the animation only while something is on screen to animate. */
 async function tick($: EngineInterface): Promise<void> {
   const [running, open, list, eye] = await Promise.all([read($, turn), read($, isPaneOpen), read($, daemons), read($, browsing)])
@@ -162,7 +150,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'hack',
       description: 'Open The Mainframe: a pane of your running agents, retro hacker style',
-      argumentHint: '[close | spinner on | spinner off | theme on | theme off]',
+      argumentHint: '[close | spinner on | spinner off | theme on | theme off | theme inspiration | theme phosphor]',
     })
     const saved = await $.store.get('isSpinnerOn')
     if (typeof saved === 'boolean') await update($, isSpinnerOn, () => saved)
@@ -170,7 +158,6 @@ export const register: Register = on => {
     await update($, isPaneOpen, () => isUp)
     $.clock.every(FRAME_MS, () => void tick($))
     $.clock.every(POLL_MS, () => void poll($))
-    $.clock.every(RABBIT_FRAME_MS, () => void hopTick($))
     // The look comes last and on its own: nothing it does may hold up or break the animations above.
     void applyThemeAtStart($)
     return next(e)
@@ -191,6 +178,9 @@ export const register: Register = on => {
     }
     if (args === 'theme on' || args === 'theme off') {
       return { text: await setThemeOn($, args === 'theme on') }
+    }
+    if (args === 'theme inspiration' || args === 'theme phosphor') {
+      return { text: await setThemeOn($, true, args.slice(6) as 'inspiration' | 'phosphor') }
     }
     await openPane($)
     void poll($)
@@ -253,17 +243,17 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="row" gap={1}>
-        <Text color={isEye ? EYE_ORANGE : HOT} bold>
+        <Text size="caption" color={isEye ? EYE_ORANGE : HOT} weight="semibold">
           {`${isEye ? '◉' : '>'} ${word}${cursor}`}
         </Text>
-        <Text color={GREEN}>{`[${sweep(n, 14)}]`}</Text>
-        <Text color={DIM}>{`${hex(Math.floor(n / 2))} · ${since}${tail}`}</Text>
+        <Text size="caption" color={GREEN}>{`[${sweep(n, 14)}]`}</Text>
+        <Text size="caption" color={DIM}>{`${hex(Math.floor(n / 2))} · ${since}${tail}`}</Text>
         {load >= 1 && (
-          <Text color={AMBER} bold={n % 4 < 2}>
+          <Text size="caption" color={AMBER} weight={n % 4 < 2 ? 'semibold' : 'regular'}>
             {`⚠ ${LOAD_LABEL[load]}`}
           </Text>
         )}
-        {load === 2 && <Text color={AMBER}>{shipLane(n, 12)}</Text>}
+        {load === 2 && <Text size="caption" color={AMBER}>{shipLane(n, 12)}</Text>}
       </Box>
     )
   })
@@ -274,13 +264,11 @@ export const register: Register = on => {
     const live = list.filter(one => one.status === 'running').length
     const load = levelOf(list, current)
     const isEye = isEyeOpen(eye)
-    const now = Date.now()
-    // With The Mainframe closed, the band also plays the rabbit's run.
-    const rabbit = !open ? [...list].reverse().find(one => one.status === 'granted' && now - one.endedAt < RABBIT_MS) : undefined
-    if (live === 0 && load === 0 && !isEye && !rabbit) return next(e)
+    if (live === 0 && load === 0 && !isEye) return next(e)
 
-    const n = await read($, frame)
-    const rabbitAt = rabbit ? await read($, hop) : 0
+    // The desktop's strip animates itself, so the band need not redraw every frame for it.
+    const isStrip = e.surface !== 'terminal' && !open && !isEye && load >= 1
+    const n = isStrip ? (await read($, second)) * 5 : await read($, frame)
     const ui = $.ui.resolve(e)
     const { Box, Text, Button } = ui
     const columns = Math.max(20, e.props.bodyColumns)
@@ -290,32 +278,43 @@ export const register: Register = on => {
       const art = (key: string, lines: string[], color: (y: number) => string) => (
         <Box key={key} flexDirection="column">
           {lines.map((line, y) => (
-            <Text key={`${key}-${y}`} color={color(y)} wrap="truncate-end">
+            <Text key={`${key}-${y}`} size="caption" mono color={color(y)} wrap="truncate-end">
               {line || ' '}
             </Text>
           ))}
         </Box>
       )
       if (isEye) {
-        const lines = eyeLines(n, columns).slice(1, 9)
+        const lines = eyeLines(n, columns).slice(0, 8)
         big = art('band-eye', lines.map(l => l.text), y => lines[y]!.color)
-      } else if (rabbit) {
-        const lines = rabbitFrame(rabbitAt, columns)
-        if (lines.length) big = art('band-rabbit', lines, () => '#f4f8f6')
       } else if (load >= 1) {
-        const globe = globeCells(load === 2 ? 5 : 7, n, live)
-        let laneLines: string[] = []
-        if (load === 2) {
-          const cells = blank(columns, 3)
-          paintShip(cells, n, 0)
-          laneLines = cellLines(cells.words, columns, 3)
+        if (e.surface !== 'terminal') {
+          const { Svg } = $.ui.resolve(e)
+          const width = Math.min(HUD_WIDTH, columns * 7)
+          big = (
+            <Svg
+              key="band-hud"
+              source={hudSvg(load === 2 ? 2 : 1, live)}
+              alt={`Uplink globe, ${live} satellites${load === 2 ? ', cargo ship tracked' : ''}`}
+              width={width}
+              height={Math.round((width * HUD_HEIGHT) / HUD_WIDTH)}
+            />
+          )
+        } else {
+          const globe = globeCells(4, n, live)
+          let laneLines: string[] = []
+          if (load === 2) {
+            const cells = blank(columns, 2)
+            paintShip(cells, n, 0)
+            laneLines = cellLines(cells.words, columns, 2)
+          }
+          big = (
+            <Box flexDirection="column">
+              {art('band-globe', cellLines(globe.words, globe.columns, globe.rows), () => GREEN)}
+              {laneLines.length > 0 && art('band-lane', laneLines, y => (y === 0 ? GREEN : DIM))}
+            </Box>
+          )
         }
-        big = (
-          <Box flexDirection="column">
-            {art('band-globe', cellLines(globe.words, globe.columns, globe.rows), () => GREEN)}
-            {laneLines.length > 0 && art('band-lane', laneLines, y => (y === 1 ? AMBER : y === 0 ? GREEN : DIM))}
-          </Box>
-        )
       }
     }
     // The band has one slot: keep what the other plugins (servers, usage-band) draw beneath us.
@@ -326,22 +325,22 @@ export const register: Register = on => {
         {beneath}
         {(live > 0 || load > 0) && (
           <Box flexDirection="row" gap={1}>
-            <Text color={GREEN} bold>
+            <Text size="caption" color={GREEN} weight="semibold">
               {n % 6 < 3 ? '◉' : '○'} ICE {live}
             </Text>
-            <Text color={DIM}>
+            <Text size="caption" color={DIM}>
               {live === 1 ? 'daemon' : 'daemons'} breaching the mainframe
             </Text>
-            {load >= 1 && <Text color={AMBER} bold={n % 4 < 2}>{`⚠ ${LOAD_LABEL[load]}`}</Text>}
+            {load >= 1 && <Text size="caption" color={AMBER} weight={n % 4 < 2 ? 'semibold' : 'regular'}>{`⚠ ${LOAD_LABEL[load]}`}</Text>}
             {!open && <Button key="jack-in" plain dimColor label="Jack in" onPress={() => openPane($)} />}
           </Box>
         )}
         {isEye && eye && (
           <Box key="eye-row" flexDirection="row" gap={1} alignItems="center">
-            <Text color={EYE_ORANGE} bold>
+            <Text size="caption" color={EYE_ORANGE} weight="semibold">
               {(n % 6 < 3 ? '◉' : '◎') + ' '}THE EYE IS UPON
             </Text>
-            <Text color={HOT}>{eye.target}</Text>
+            <Text size="caption" color={HOT}>{eye.target}</Text>
           </Box>
         )}
         {big}
@@ -352,26 +351,23 @@ export const register: Register = on => {
   // The line under the chat box: the engine's hint, then a one-line ticker of mini animations.
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
     const [list, current, eye] = await Promise.all([read($, daemons), read($, turn), read($, browsing)])
-    const now = Date.now()
     const live = list.filter(one => one.status === 'running').length
     const load = levelOf(list, current)
     const isEye = isEyeOpen(eye)
-    const rabbit = [...list].reverse().find(one => one.status === 'granted' && now - one.endedAt < RABBIT_MS)
-    if (live === 0 && load === 0 && !isEye && !rabbit) return next(e)
+    if (live === 0 && load === 0 && !isEye) return next(e)
     const n = await read($, frame)
-    const rabbitAt = rabbit ? await read($, hop) : null
-    const segments = tickerSegments({ frame: n, rabbit: rabbitAt, live, load, eye: isEye && eye ? eye.target : null })
+    const segments = tickerSegments({ frame: n, live, load, eye: isEye && eye ? eye.target : null })
     if (segments.length === 0) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box flexDirection="row" gap={2}>
         {e.props.hint && (
-          <Text dimColor wrap="truncate-end">
+          <Text size="caption" dimColor wrap="truncate-end">
             {e.props.hint}
           </Text>
         )}
         {segments.map((segment, k) => (
-          <Text key={`tick-${k}`} color={segment.color}>
+          <Text size="caption" key={`tick-${k}`} color={segment.color}>
             {segment.text}
           </Text>
         ))}
@@ -388,9 +384,8 @@ export const register: Register = on => {
     const isEye = isEyeOpen(eye)
     // Redraw every frame only while cell pixel art is moving; otherwise once a second, so the pane stays calm.
     const now = Date.now()
-    const rabbit = [...list].reverse().find(one => one.status === 'granted' && now - one.endedAt < RABBIT_MS)
-    const rabbitAt = rabbit ? await read($, hop) : 0
-    const isMoving = isEye || !!rabbit || levelOf(list, current) >= 1
+    // The desktop's strip animates itself; the Eye and the terminal's cells need frames.
+    const isMoving = isEye || (e.surface === 'terminal' && levelOf(list, current) >= 1)
     const n = isMoving ? await read($, frame) : (await read($, second)) * 5
     const columns = Math.max(20, e.props.bodyColumns)
     const rows = e.props.scroll.bodyRows || e.viewport?.rows || 30
@@ -401,7 +396,7 @@ export const register: Register = on => {
     const art = (key: string, lines: string[], color: (y: number) => string) => (
       <Box key={key} flexDirection="column">
         {lines.map((line, y) => (
-          <Text key={`${key}-${y}`} color={color(y)} wrap="truncate-end">
+          <Text key={`${key}-${y}`} size="caption" mono color={color(y)} wrap="truncate-end">
             {line || ' '}
           </Text>
         ))}
@@ -416,33 +411,43 @@ export const register: Register = on => {
 
     let scenes
     {
-      let lane = null
-      if (load === 2) {
-        const cells = blank(columns, 3)
-        paintShip(cells, n, 0)
-        lane = art('lane', cellLines(cells.words, columns, 3), y => (y === 1 ? AMBER : y === 0 ? GREEN : DIM))
+      let uplink = null
+      if (load >= 1 && e.surface !== 'terminal') {
+        const { Svg } = $.ui.resolve(e)
+        const width = Math.min(HUD_WIDTH, columns * 7)
+        uplink = (
+          <Svg
+            key="hud"
+            source={hudSvg(load === 2 ? 2 : 1, live)}
+            alt={`Uplink globe, ${live} satellites${load === 2 ? ', cargo ship tracked' : ''}`}
+            width={width}
+            height={Math.round((width * HUD_HEIGHT) / HUD_WIDTH)}
+          />
+        )
+      } else if (load >= 1) {
+        const globe = globeCells(4, n, live)
+        let lane = null
+        if (load === 2) {
+          const cells = blank(columns, 2)
+          paintShip(cells, n, 0)
+          lane = art('lane', cellLines(cells.words, columns, 2), y => (y === 0 ? GREEN : DIM))
+        }
+        uplink = (
+          <Box flexDirection="column">
+            <Box flexDirection="row" gap={2}>
+              {art('globe', cellLines(globe.words, globe.columns, globe.rows), () => GREEN)}
+              <Box flexDirection="column">
+                <Text color={GREEN} bold>{`UPLINK // ${live} SAT`}</Text>
+                <Text color={AMBER}>{load === 2 ? 'cargo tracked' : 'link active'}</Text>
+              </Box>
+            </Box>
+            {lane}
+          </Box>
+        )
       }
       scenes = (
         <Box flexDirection="column" gap={1}>
-          {load >= 1 && (
-            <Box flexDirection="row" gap={2}>
-              {(() => {
-                const globe = globeCells(9, n, live)
-                return art('globe', cellLines(globe.words, globe.columns, globe.rows), () => GREEN)
-              })()}
-              <Box flexDirection="column">
-                <Text color={GREEN} bold>
-                  GLOBAL UPLINK
-                </Text>
-                <Text color={DIM}>{`${live} satellite${live === 1 ? '' : 's'} tracking`}</Text>
-                <Text color={AMBER} bold={n % 4 < 2}>
-                  {`⚠ ${LOAD_LABEL[load]}`}
-                </Text>
-                {load === 2 && <Text color={AMBER}>cargo freighter inbound</Text>}
-              </Box>
-            </Box>
-          )}
-          {lane}
+          {uplink}
           {isEye && eye && (
             <Box flexDirection="column">
               {(() => {
@@ -450,18 +455,6 @@ export const register: Register = on => {
                 return art('eye', lines.map(l => l.text), y => lines[y]!.color)
               })()}
               {eyeLine}
-            </Box>
-          )}
-          {rabbit && (
-            <Box flexDirection="column">
-              <Text color={GREEN} bold>
-                Quick as a rabbit.
-              </Text>
-              {rabbitFrame(rabbitAt, columns).map((line, k) => (
-                <Text key={`r-${k}`} color="#f4f8f6">
-                  {line || ' '}
-                </Text>
-              ))}
             </Box>
           )}
         </Box>

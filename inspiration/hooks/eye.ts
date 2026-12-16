@@ -115,6 +115,9 @@ const CHAR: Record<string, string> = {
 }
 const RANK = Object.keys(CHAR)
 
+const SHRINK = 1.5
+export const EYE_ROWS = 10
+
 export type Line = { text: string; color: string }
 
 /**
@@ -129,20 +132,22 @@ export function eyeLines(frame: number, maxColumns: number): Line[] {
   const step = Math.floor(frame / 5) % GAZE.length
   const wide = step >= 7 && step <= 9
   for (const [x, y] of pupil(GAZE[step]!, wide)) if (grid[y]) grid[y]![x] = '#120200'
-  const width = Math.min(W, maxColumns)
-  const left = Math.floor((W - width) / 2)
+  // Drawn at two thirds of the pixel grid, so it stays small on screen.
+  const width = Math.min(Math.floor(W / SHRINK), maxColumns)
+  const left = Math.floor((W - width * SHRINK) / 2)
   const lines: Line[] = []
   // The eye, the horns and the top of the tower: the rest of the tower would only add height.
-  for (let r = 0; r < 15; r++) {
+  for (let r = 0; r < EYE_ROWS; r++) {
     let text = ''
-    for (let x = left; x < left + width; x++) {
-      const a = grid[r * 2]![x] ?? null
-      const b = grid[r * 2 + 1]![x] ?? null
+    for (let c = 0; c < width; c++) {
+      const x = Math.floor(left + c * SHRINK)
+      const a = grid[Math.floor(r * 2 * SHRINK)]![x] ?? null
+      const b = grid[Math.floor((r * 2 + 1) * SHRINK)]![x] ?? null
       // The pupil wins so the slit stays whole; otherwise the brighter of the two pixels.
       const pick = a === '#120200' || b === '#120200' ? '#120200' : a && b ? (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b) : a ?? b
       text += pick ? CHAR[pick] ?? '.' : ' '
     }
-    const y = r * 2
+    const y = Math.floor(r * 2 * SHRINK)
     const color = y >= CY + 10 ? '#8a3a15' : Math.abs(y - CY) <= 3 ? '#ffc23a' : Math.abs(y - CY) <= 7 ? '#ff7a1a' : '#d2340d'
     lines.push({ text: text.trimEnd(), color })
   }

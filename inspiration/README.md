@@ -1,6 +1,6 @@
 # inspiration
 
-Retro hacker-movie mode, as a Claude Code add-on. Silly, but friggin cool. Everything is drawn in colored text, so it works the same in the desktop app and the terminal.
+Retro hacker-movie mode, as a Claude Code add-on. Silly, but friggin cool. The desktop app draws the uplink display as a small self-animating graphic; the terminal draws everything in colored text.
 
 ## Commands
 
@@ -9,7 +9,8 @@ Retro hacker-movie mode, as a Claude Code add-on. Silly, but friggin cool. Every
 | `/hack` | Opens **The Mainframe**, the side panel |
 | `/hack close` | Closes it |
 | `/hack spinner off` / `/hack spinner on` | Turns the hacker spinner off or back on (remembered) |
-| `/hack theme off` / `/hack theme on` | Turns the Phosphor Rain look (below) off or back on (remembered) |
+| `/hack theme off` / `/hack theme on` | Turns the look off or back on (remembered) |
+| `/hack theme inspiration` / `/hack theme phosphor` | Picks the look: **Inspiration** (Claude's warm dark palette, default) or Phosphor Rain (below) |
 
 ## Animations and what triggers them
 
@@ -19,7 +20,7 @@ Retro hacker-movie mode, as a Claude Code add-on. Silly, but friggin cool. Every
 | --- | --- |
 | **Hacker spinner**: green word, `[░░███░░]` bar, hex code, timer | Any time Claude is working. The word follows what it's doing: DECRYPTING / READING THE STATIC (thinking), INFILTRATING / BYPASSING ICE (using a tool), UPLOADING PAYLOAD (writing), REROUTING VIA *a random country* (calling the model) |
 | **Orange eye spinner**: `◉ THE EYE IS WATCHING`, `EVERY TAB, ALL AT ONCE` | Claude using the built-in browser, or looking at an image, PDF or video |
-| **Ship lane**: `··▓█▶···` with `⚠ HEAVY TRAFFIC` | Heavy workload (below) |
+| **Ship lane**: `··▟▄▶···` with `⚠ HEAVY TRAFFIC` | Heavy workload (below) |
 
 ### Above the prompt
 
@@ -38,8 +39,7 @@ One line after the usual hint (`esc to interrupt` and so on), always on, Mainfra
 | Mini | Triggered by |
 | --- | --- |
 | `( ◉ ) THE EYE IS UPON postimees.ee`, the pupil glancing around | Claude using the built-in browser, or looking at an image, PDF or video |
-| `···~(\'>······`, the rabbit dashing across | A subagent finishes successfully |
-| `···░▒▓██▙▖····`, the freighter crossing | Heavy workload |
+| `···▟▄▄▄▶····`, the freighter crossing | Heavy workload |
 | `◐ UPLINK ◆◆◆`, a spinning globe glyph, one `◆` per agent | Busy or heavy workload |
 | `ICE 3` | Subagents running |
 
@@ -47,7 +47,7 @@ When nothing is going on, the line is left as Claude draws it.
 
 ### Above the chat box when The Mainframe is closed
 
-With the side panel closed, the band above the prompt also plays the full-size art, the most striking one at a time and at most 8 rows: the Eye, then the rabbit, then the globe (with the freighter under heavy load).
+With the side panel closed, the band above the prompt also plays the full-size art, the most striking one at a time and at most 8 rows: the Eye, or else the uplink display.
 
 ### In The Mainframe
 
@@ -55,11 +55,10 @@ With the side panel closed, the band above the prompt also plays the full-size a
 | --- | --- |
 | **Agent card**: type, task, current tool, filling bar, timer | Claude starts a subagent |
 | **ACCESS GRANTED** (amber) / **ACCESS DENIED** (red) | A subagent finishes or fails |
-| **Rabbit** galloping across on all fours, under "Quick as a rabbit." | A subagent finishes successfully |
 | **Traffic feed** of hex lines | Every tool call by Claude or its agents |
-| **ASCII globe** spinning with a `◆` satellite per agent | **Busy**: 2+ agents running, or a prompt over ~600 characters, or 12+ tool calls in one turn |
-| **ASCII cargo freighter** crossing under the globe | **Heavy**: 3+ agents, or a prompt over ~2000 characters, or 30+ tool calls in one turn |
-| **ASCII Eye**: flickering flames, a slit pupil that looks around, the horns of a dark tower | Any built-in browser action (open, read, click, screenshot), an image pasted into the prompt, or any tool opening an image, PDF or video file; stays ~12 seconds after the last |
+| **Uplink display**: a slim strip with a dot-matrix globe and up to 4 orbiting pixel satellites | **Busy**: 2+ agents running, or a prompt over ~600 characters, or 12+ tool calls in one turn |
+| **Cargo freighter** in the same strip, boxed by a tracking reticle | **Heavy**: 3+ agents, or a prompt over ~2000 characters, or 30+ tool calls in one turn |
+| **The Eye**: a small text-art eye with flickering flames, a slit pupil that looks around and the horns of a dark tower | Any built-in browser action (open, read, click, screenshot), an image pasted into the prompt, or any tool opening an image, PDF or video file; stays ~12 seconds after the last |
 
 ### Toasts
 
@@ -70,6 +69,10 @@ With the side panel closed, the band above the prompt also plays the full-size a
 | `⚠ HEAVY TRAFFIC: recon drone dispatched. Scanning the cargo ship.` | The workload turns heavy (at most once a minute) |
 
 ## The look
+
+**Inspiration** (default): a dark, calm theme in Claude's palette: warm charcoal surfaces, cream text, clay-orange accent, soft green, amber, lilac and coral for the rest. No backdrop, nothing moving.
+
+**Phosphor Rain:**
 
 In the desktop and mobile apps (the terminal draws no themes) the add-on also sets a dark-only theme, **Phosphor Rain**:
 
