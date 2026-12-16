@@ -14,9 +14,9 @@ const LABELS: Record<string, string> = {
 
 const ORDER = ['five_hour', 'seven_day', 'spend_limit']
 
-export function bar(percent: number, width = 10): string {
+export function bar(percent: number, width = 6): string {
   const filled = Math.max(0, Math.min(width, Math.round((percent / 100) * width)))
-  return '█'.repeat(filled) + '░'.repeat(width - filled)
+  return '━'.repeat(filled) + '─'.repeat(width - filled)
 }
 
 export function colorFor(percent: number): string {
@@ -34,23 +34,24 @@ export function untilText(resetsAt: string | undefined, nowMs: number): string {
   const days = Math.floor(minutes / 1440)
   const hours = Math.floor((minutes % 1440) / 60)
   const mins = minutes % 60
-  if (days > 0) return `in ${days}d ${hours}h`
-  if (hours > 0) return `in ${hours}h ${mins}m`
-  return `in ${mins}m`
+  if (days > 0) return `${days}d ${hours}h`
+  if (hours > 0) return `${hours}h ${mins}m`
+  return `${mins}m`
 }
 
-export function clockText(resetsAt: string | undefined, nowMs: number): string {
-  if (!resetsAt) return ''
-  try {
-    const at = new Date(resetsAt)
-    const sameDay = at.getTime() - nowMs < 20 * 3600 * 1000
-    const time = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-    if (sameDay) return time
-    const day = at.toLocaleDateString(undefined, { weekday: 'short' })
-    return `${day} ${time}`
-  } catch {
-    return ''
-  }
+// A slim pill meter for the surfaces that draw vectors (the terminal does not).
+const FILL: Record<string, string> = { green: '#4caf6a', yellow: '#d9a441', red: '#e0605a' }
+
+export function meterSvg(percent: number): string {
+  const clamped = Math.max(0, Math.min(100, percent))
+  // Never thinner than the rounded end, so a few percent still shows.
+  const width = clamped === 0 ? 0 : Math.max(4, Math.round((clamped / 100) * 40))
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="4" viewBox="0 0 40 4">' +
+    '<rect width="40" height="4" rx="2" fill="#888" fill-opacity="0.3"/>' +
+    `<rect width="${width}" height="4" rx="2" fill="${FILL[colorFor(clamped)]}"/>` +
+    '</svg>'
+  )
 }
 
 async function store($: EngineInterface, next: Limit[]) {
@@ -91,32 +92,36 @@ export const register: Register = on => {
     if (list.length === 0) {
       return (
         <Box flexDirection="column">
-          <Text dimColor>Usage: waiting for the first response…</Text>
+          <Text size="caption" dimColor>Usage: waiting for the first response…</Text>
           {beneath}
         </Box>
       )
     }
 
+    const meter = (pct: number, label: string) => {
+      if (e.surface === 'terminal') return <Text color={colorFor(pct)}>{bar(pct)}</Text>
+      const { Svg } = $.ui.resolve(e)
+      return <Svg source={meterSvg(pct)} alt={`${label} ${pct}% used`} width={40} height={4} />
+    }
+
     return (
       <Box flexDirection="column">
-      <Box flexDirection="row" flexWrap="wrap">
-        {list.map(l => {
-          const pct = Math.round(l.percentUsed)
-          const clock = clockText(l.resetsAt, nowMs)
-          const until = untilText(l.resetsAt, nowMs)
-          const reset = clock && until ? `resets ${clock} (${until})` : until ? `resets ${until}` : ''
-          return (
-            <Box key={l.kind} marginRight={3}>
-              <Text>
-                <Text bold>{`${LABELS[l.kind] ?? l.kind} `}</Text>
-                <Text color={colorFor(pct)}>{`${bar(pct)} ${pct}%`}</Text>
-                <Text dimColor>{reset ? `  ${reset}` : ''}</Text>
-              </Text>
-            </Box>
-          )
-        })}
-      </Box>
-      {beneath}
+        <Box flexDirection="row" flexWrap="wrap" columnGap={3}>
+          {list.map(l => {
+            const pct = Math.round(l.percentUsed)
+            const label = LABELS[l.kind] ?? l.kind
+            const until = untilText(l.resetsAt, nowMs)
+            return (
+              <Box key={l.kind} flexDirection="row" alignItems="center" columnGap={1}>
+                <Text size="caption" dimColor>{label}</Text>
+                {meter(pct, label)}
+                <Text size="caption" weight="semibold" tabular color={colorFor(pct)}>{`${pct}%`}</Text>
+                {until ? <Text size="caption" dimColor tabular>{`↻ ${until}`}</Text> : null}
+              </Box>
+            )
+          })}
+        </Box>
+        {beneath}
       </Box>
     )
   })

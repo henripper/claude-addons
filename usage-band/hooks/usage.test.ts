@@ -4,8 +4,8 @@ import { bar, colorFor, untilText } from './register'
 
 describe('usage-band helpers', () => {
   test('bar fills proportionally', async () => {
-    expect(bar(89)).toBe('█████████░')
-    expect(bar(18)).toBe('██░░░░░░░░')
+    expect(bar(89)).toBe('━━━━━─')
+    expect(bar(18)).toBe('━─────')
   })
   test('colors by threshold', async () => {
     expect(colorFor(18)).toBe('green')
@@ -14,8 +14,8 @@ describe('usage-band helpers', () => {
   })
   test('countdown text', async () => {
     const now = Date.parse('2026-10-06T18:00:00Z')
-    expect(untilText('2026-10-06T19:10:00Z', now)).toBe('in 1h 10m')
-    expect(untilText('2026-10-13T08:00:00Z', now)).toBe('in 6d 14h')
+    expect(untilText('2026-10-06T19:10:00Z', now)).toBe('1h 10m')
+    expect(untilText('2026-10-13T08:00:00Z', now)).toBe('6d 14h')
   })
 })
 
