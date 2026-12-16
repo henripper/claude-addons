@@ -19,7 +19,6 @@ import {
 } from './mainframe'
 import { EYE_MS, eyeLines, eyeTarget, isBrowserTool, lookedAt } from './eye'
 import { HUD_HEIGHT, HUD_WIDTH, blank, globeCells, hudSvg, loadLevel, paintShip, shipLane } from './scenes'
-import { tickerSegments } from './ticker'
 import { applyThemeAtStart, registerTheme, setThemeOn } from './theme'
 import type { Load } from './scenes'
 
@@ -344,33 +343,6 @@ export const register: Register = on => {
           </Box>
         )}
         {big}
-      </Box>
-    )
-  })
-
-  // The line under the chat box: the engine's hint, then a one-line ticker of mini animations.
-  on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
-    const [list, current, eye] = await Promise.all([read($, daemons), read($, turn), read($, browsing)])
-    const live = list.filter(one => one.status === 'running').length
-    const load = levelOf(list, current)
-    const isEye = isEyeOpen(eye)
-    if (live === 0 && load === 0 && !isEye) return next(e)
-    const n = await read($, frame)
-    const segments = tickerSegments({ frame: n, live, load, eye: isEye && eye ? eye.target : null })
-    if (segments.length === 0) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    return (
-      <Box flexDirection="row" gap={2}>
-        {e.props.hint && (
-          <Text size="caption" dimColor wrap="truncate-end">
-            {e.props.hint}
-          </Text>
-        )}
-        {segments.map((segment, k) => (
-          <Text size="caption" key={`tick-${k}`} color={segment.color}>
-            {segment.text}
-          </Text>
-        ))}
       </Box>
     )
   })
